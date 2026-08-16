@@ -5,7 +5,9 @@ Kobo Deluxe is an enhanced version of Akira Higuchi's classic scrolling shooter 
 Original game by Akira Higuchi. Kobo Deluxe port by David Olofson. This repository contains the **ArcaOS / OS/2 port** built with GCC 9.2 and SDL2.
 
 For the full game description, controls reference, and command-line options see [README](README).  
-For OS/2-specific build and installation instructions see [Kobo_os2.txt](Kobo_os2.txt).
+For OS/2-specific build and installation instructions see [Kobo_os2.txt](/doc/Kobo_os2.txt).
+
+![KoboDeluxe ScreenShot](/doc/KoboDeluxe.png)
 
 ---
 
