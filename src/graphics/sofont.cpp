@@ -20,7 +20,7 @@ SoFont::SoFont()
 SoFont::~SoFont()
 {
 	if(picture)
-		SDL_FreeSurface(picture);
+		SDL_DestroySurface(picture);
 	delete[]CharPos;
 	delete[]CharOffset;
 	delete[]Spacing;
@@ -45,7 +45,7 @@ namespace SoFontUtilities
 			return 0;
 		}
 
-		Bpp = Surface->format->BytesPerPixel;
+		Bpp = SDL_BYTESPERPIXEL(Surface->format);
 
 		bits = ((Uint8 *) Surface->pixels) + Y * Surface->pitch +
 				X * Bpp;
@@ -63,10 +63,10 @@ namespace SoFontUtilities
 		  case 3:
 			// Format/endian independent
 			Uint8 r, g, b;
-			r = *((bits) + Surface->format->Rshift / 8);
-			g = *((bits) + Surface->format->Gshift / 8);
-			b = *((bits) + Surface->format->Bshift / 8);
-			return SDL_MapRGB(Surface->format, r, g, b);
+			r = *((bits) + SDL_GetPixelFormatDetails(Surface->format)->Rshift / 8);
+			g = *((bits) + SDL_GetPixelFormatDetails(Surface->format)->Gshift / 8);
+			b = *((bits) + SDL_GetPixelFormatDetails(Surface->format)->Bshift / 8);
+			return SDL_MapSurfaceRGB(Surface, r, g, b);
 			break;
 		  case 4:
 			return *((Uint32 *) Surface->pixels +
@@ -94,7 +94,7 @@ namespace SoFontUtilities
 			return;
 		}
 
-		Bpp = Surface->format->BytesPerPixel;
+		Bpp = SDL_BYTESPERPIXEL(Surface->format);
 
 		bits = ((Uint8 *) Surface->pixels) + Y * Surface->pitch +
 				X * Bpp;
@@ -113,10 +113,10 @@ namespace SoFontUtilities
 		  case 3:
 			// Format/endian independent
 			Uint8 r, g, b;
-			SDL_GetRGB(c, Surface->format, &r, &g, &b);
-			*((bits) + Surface->format->Rshift / 8) = r;
-			*((bits) + Surface->format->Gshift / 8) = g;
-			*((bits) + Surface->format->Bshift / 8) = b;
+			SDL_GetRGB(c, SDL_GetPixelFormatDetails(Surface->format), SDL_GetSurfacePalette(Surface), &r, &g, &b);
+			*((bits) + SDL_GetPixelFormatDetails(Surface->format)->Rshift / 8) = r;
+			*((bits) + SDL_GetPixelFormatDetails(Surface->format)->Gshift / 8) = g;
+			*((bits) + SDL_GetPixelFormatDetails(Surface->format)->Bshift / 8) = b;
 			break;
 		  case 4:
 			*((Uint32 *) Surface->pixels +
@@ -224,7 +224,7 @@ bool SoFont::DoStartNewChar(Sint32 x)
 	if(!picture)
 		return false;
 	return SoFontGetPixel(picture, x, 0) ==
-			SDL_MapRGB(picture->format, 255, 0, 255);
+			SDL_MapSurfaceRGB(picture, 255, 0, 255);
 }
 
 void SoFont::CleanSurface()
@@ -233,7 +233,7 @@ void SoFont::CleanSurface()
 		return;
 
 	int x = 0, y = 0;
-	Uint32 pix = SDL_MapRGB(picture->format, 255, 0, 255);
+	Uint32 pix = SDL_MapSurfaceRGB(picture, 255, 0, 255);
 
 	while(x < picture->w)
 	{
@@ -259,7 +259,7 @@ bool SoFont::load(SDL_Surface * FontSurface)
 		return false;
 	}
 	if(picture)
-		SDL_FreeSurface(picture);
+		SDL_DestroySurface(picture);
 	picture = FontSurface;
 	height = picture->h - 1;
 	while(x < picture->w)
@@ -289,7 +289,7 @@ bool SoFont::load(SDL_Surface * FontSurface)
 	max_i = START_CHAR + i - 1;
 	background = SoFontGetPixel(picture, 0, height);
 // FIXME: Use this when there is no alpha channel?
-//	SDL_SetColorKey(picture, SDL_SRCCOLORKEY, background);
+//	SDL_SetSurfaceColorKey(picture, SDL_SRCCOLORKEY, background);
 	CleanSurface();
 
 	delete[]CharPos;
@@ -499,8 +499,10 @@ void SoFont::CenteredString(SDL_Surface * Surface, const char *text,
 {
 	if(!picture)
 		return;
-	CenteredString(Surface, Surface->clip_rect.w / 2,
-			Surface->clip_rect.h / 2, text, clip);
+	SDL_Rect cr;
+	SDL_GetSurfaceClipRect(Surface, &cr);
+	CenteredString(Surface, cr.w / 2,
+			cr.h / 2, text, clip);
 }
 
 void SoFont::PutStringCleverCursor(SDL_Surface * Surface, const char *text,

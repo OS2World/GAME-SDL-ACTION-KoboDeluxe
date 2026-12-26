@@ -336,15 +336,15 @@ void st_game_t::enter()
 		gsm.change(&st_error);
 	}
 	if(prefs->mousecapture)
-		if(!SDL_GetWindowGrab(gengine->sdl_win()))
-			SDL_SetWindowGrab(gengine->sdl_win(), SDL_TRUE);
+		if(!SDL_GetWindowMouseGrab(gengine->sdl_win()))
+			SDL_SetWindowMouseGrab(gengine->sdl_win(), true);
 }
 
 
 void st_game_t::leave()
 {
-	if(SDL_GetWindowGrab(gengine->sdl_win()))
-		SDL_SetWindowGrab(gengine->sdl_win(), SDL_FALSE);
+	if(SDL_GetWindowMouseGrab(gengine->sdl_win()))
+		SDL_SetWindowMouseGrab(gengine->sdl_win(), false);
 	st_intro_title.inext = &st_intro_instructions;
 	st_intro_title.duration = INTRO_TITLE_TIME + 2000;
 	st_intro_title.mode = 0;
@@ -353,16 +353,16 @@ void st_game_t::leave()
 
 void st_game_t::yield()
 {
-	if(SDL_GetWindowGrab(gengine->sdl_win()))
-		SDL_SetWindowGrab(gengine->sdl_win(), SDL_FALSE);
+	if(SDL_GetWindowMouseGrab(gengine->sdl_win()))
+		SDL_SetWindowMouseGrab(gengine->sdl_win(), false);
 }
 
 
 void st_game_t::reenter()
 {
 	if(prefs->mousecapture)
-		if(!SDL_GetWindowGrab(gengine->sdl_win()))
-			SDL_SetWindowGrab(gengine->sdl_win(), SDL_TRUE);
+		if(!SDL_GetWindowMouseGrab(gengine->sdl_win()))
+			SDL_SetWindowMouseGrab(gengine->sdl_win(), true);
 }
 
 
@@ -878,12 +878,12 @@ void new_player_t::open()
 	currentIndex = 0;
 	editing = 1;
 	build_all();
-	SDL_StartTextInput();
+	SDL_StartTextInput(gengine->sdl_win());
 }
 
 void new_player_t::close()
 {
-	SDL_StopTextInput();
+	SDL_StopTextInput(gengine->sdl_win());
 	clean();
 }
 

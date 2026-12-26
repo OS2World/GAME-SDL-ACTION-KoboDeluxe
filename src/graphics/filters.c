@@ -23,9 +23,10 @@
 #include <math.h>
 #include "logger.h"
 #include "glSDL.h"
-#include "SDL_image.h"
+#include <SDL3_image/SDL_image.h>
 #include "sprite.h"
 #include "filters.h"
+#include "kobo_sdl3.h"
 
 
 /*--------------------------------------------------
@@ -235,33 +236,17 @@ int s_filter_rgba8(s_bank_t *b, unsigned first, unsigned frames,
 		s_filter_args_t *args)
 {
 	unsigned i;
-	SDL_PixelFormat fmt;
-	memset(&fmt, 0, sizeof(fmt));
-	fmt.BitsPerPixel = 32;
-	fmt.BytesPerPixel = 4;
-#if SDL_BYTEORDER == SDL_BIG_ENDIAN
-	fmt.Rmask = 0xff000000;
-	fmt.Gmask = 0x00ff0000;
-	fmt.Bmask = 0x0000ff00;
-	fmt.Amask = 0x000000ff;
-#else
-	fmt.Rmask = 0x000000ff;
-	fmt.Gmask = 0x0000ff00;
-	fmt.Bmask = 0x00ff0000;
-	fmt.Amask = 0xff000000;
-#endif
 	for(i = 0; i < frames; ++i)
 	{
 		SDL_Surface *tmp;
 		s_sprite_t *s = s_get_sprite_b(b, first+i);
 		if(!s)
 			continue;
-		tmp = SDL_ConvertSurface(s->surface, &fmt,
-				SDL_SWSURFACE);
+		tmp = SDL_ConvertSurface(s->surface, SDL_PIXELFORMAT_RGBA32);
 		if(!tmp)
 			return -1;
 
-		SDL_FreeSurface(s->surface);
+		SDL_DestroySurface(s->surface);
 		s->surface = tmp;
 	}
 	return 0;
@@ -289,7 +274,7 @@ int s_filter_dither(s_bank_t *b, unsigned first, unsigned frames,
 			switch (s_blitmode)
 			{
 			  case S_BLITMODE_AUTO:
-				if(s->surface->format->Amask)
+				if(SDL_GetPixelFormatDetails(s->surface->format)->Amask)
 					ar = ag = ab = 8;
 				break;
 			  case S_BLITMODE_OPAQUE:
@@ -450,7 +435,7 @@ int s_filter_dither(s_bank_t *b, unsigned first, unsigned frames,
 
 /*
  * Ugly hack to get around the problems caused by
- * SDL_SetColorKey() ignoring the alpha channel.
+ * SDL_SetSurfaceColorKey() ignoring the alpha channel.
  * Basically just sets the blue LSB of any pixels
  * that match the colorkey, but have non-transparent
  * alpha.
@@ -458,7 +443,7 @@ int s_filter_dither(s_bank_t *b, unsigned first, unsigned frames,
 static void tweak_ck(SDL_Surface *s)
 {
 	int x, y;
-	if(s->format->BitsPerPixel != 32)
+	if(SDL_BITSPERPIXEL(s->format) != 32)
 		return;
 	for(y = 0; y < s->h; ++y)
 	{
@@ -488,20 +473,20 @@ int s_filter_displayformat(s_bank_t * b, unsigned first, unsigned frames,
 		switch(s_blitmode)
 		{
 		  case S_BLITMODE_AUTO:
-			if(s->surface->format->Amask)
+			if(SDL_GetPixelFormatDetails(s->surface->format)->Amask)
 			{
 				SDL_SetSurfaceAlphaMod(s->surface, SDL_ALPHA_OPAQUE);
 				SDL_SetSurfaceBlendMode(s->surface, SDL_BLENDMODE_BLEND);
 			}
 			else
-				SDL_SetColorKey(s->surface, SDL_FALSE, 0);
+				SDL_SetSurfaceColorKey(s->surface, false, 0);
 			break;
 		  case S_BLITMODE_OPAQUE:
-			SDL_SetColorKey(s->surface, SDL_FALSE, 0);
+			SDL_SetSurfaceColorKey(s->surface, false, 0);
 			break;
 		  case S_BLITMODE_COLORKEY:
-			SDL_SetColorKey(s->surface, SDL_TRUE,
-					SDL_MapRGB(s->surface->format,
+			SDL_SetSurfaceColorKey(s->surface, true,
+					SDL_MapSurfaceRGB(s->surface,
 						s_colorkey.r,
 						s_colorkey.g,
 						s_colorkey.b));
@@ -514,24 +499,24 @@ int s_filter_displayformat(s_bank_t * b, unsigned first, unsigned frames,
 
 		if(args->x)
 		{
-			if(s->surface->format->Amask)
+			if(SDL_GetPixelFormatDetails(s->surface->format)->Amask)
 				tweak_ck(s->surface);
-			tmp = SDL_ConvertSurfaceFormat(s->surface, SDL_PIXELFORMAT_BGR24, 0);
-			if(s->surface->format->Amask)
-				SDL_SetColorKey(tmp, SDL_TRUE,
-						SDL_MapRGB(tmp->format, 0,0,0));
+			tmp = SDL_ConvertSurface(s->surface, SDL_PIXELFORMAT_BGR24);
+			if(SDL_GetPixelFormatDetails(s->surface->format)->Amask)
+				SDL_SetSurfaceColorKey(tmp, true,
+						SDL_MapSurfaceRGB(tmp, 0,0,0));
 		}
 		else
 		{
-			if(s->surface->format->Amask)
-				tmp = SDL_ConvertSurfaceFormat(s->surface, SDL_PIXELFORMAT_ARGB8888, 0);
+			if(SDL_GetPixelFormatDetails(s->surface->format)->Amask)
+				tmp = SDL_ConvertSurface(s->surface, SDL_PIXELFORMAT_ARGB8888);
 			else
-				tmp = SDL_ConvertSurfaceFormat(s->surface, SDL_PIXELFORMAT_BGR24, 0);
+				tmp = SDL_ConvertSurface(s->surface, SDL_PIXELFORMAT_BGR24);
 		}
 		if(!tmp)
 			return -1;
 
-		SDL_FreeSurface(s->surface);
+		SDL_DestroySurface(s->surface);
 		s->surface = tmp;
 	}
 	return 0;
@@ -897,7 +882,7 @@ int s_filter_scale(s_bank_t *b, unsigned first, unsigned frames,
 		if(!s)
 			continue;
 		params.src = s->surface;
-		params.dst = SDL_CreateRGBSurface(SDL_SWSURFACE,
+		params.dst = CompatCreateRGBSurface(SDL_SWSURFACE,
 				params.max_x, params.max_y, 32,
 #if SDL_BYTEORDER == SDL_BIG_ENDIAN
 				0xff000000, 0x00ff0000, 0x0000ff00, 0x000000ff);
@@ -907,8 +892,8 @@ int s_filter_scale(s_bank_t *b, unsigned first, unsigned frames,
 		if(!params.dst)
 			return -1;
 #ifdef DEBUG
-		SDL_FillRect(params.dst, NULL,
-				SDL_MapRGB(params.dst->format, 255, 128, 0));
+		SDL_FillSurfaceRect(params.dst, NULL,
+				SDL_MapSurfaceRGB(params.dst, 255, 128, 0));
 #endif
 
 		/* Deal with SFont marker row */
@@ -954,7 +939,7 @@ int s_filter_scale(s_bank_t *b, unsigned first, unsigned frames,
 			break;
 		}
 
-		SDL_FreeSurface(s->surface);
+		SDL_DestroySurface(s->surface);
 		s->surface = params.dst;
 	}
 	b->w = params.max_x;

@@ -403,11 +403,11 @@ void control_options_t::build()
 		item("5 frames", 5);
 	space();
 
-	if(SDL_InitSubSystem(SDL_INIT_JOYSTICK) < 0)
+	if(!SDL_InitSubSystem(SDL_INIT_JOYSTICK))
 		label("Could not initialize joysticks!");
 	else
 	{
-		prf->number_of_joysticks = SDL_NumJoysticks();
+		SDL_free(SDL_GetJoysticks(&prf->number_of_joysticks));
 		yesno("Use Joystick", &prf->use_joystick,
 				OS_RESTART_INPUT | OS_REBUILD);
 		if(prf->use_joystick)

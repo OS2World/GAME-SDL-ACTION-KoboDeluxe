@@ -44,7 +44,7 @@ static Uint32 gp2(SDL_Surface *surface, int x, int y)
 
 static Uint32 gp3(SDL_Surface *surface, int x, int y)
 {
-	int bpp = surface->format->BytesPerPixel;
+	int bpp = SDL_BYTESPERPIXEL(surface->format);
 	Uint8 *p = (Uint8 *)surface->pixels + y * surface->pitch + x * bpp;
 #if (SDL_BYTEORDER == SDL_BIG_ENDIAN)
 	return p[0] << 16 | p[1] << 8 | p[2];
@@ -74,7 +74,7 @@ RGN_region *RGN_ScanMask(SDL_Surface *src, Uint32 key)
 		RGN_FreeRegion(rgn);
 		return NULL;
 	}
-	switch(src->format->BytesPerPixel)
+	switch(SDL_BYTESPERPIXEL(src->format))
 	{
 	  case 1:
 		gp = gp1;

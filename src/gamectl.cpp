@@ -137,7 +137,7 @@ FIXME: This should be replaced by a configurable mapping system.
 	  case SDLK_ESCAPE:
 		return BTN_EXIT;
 	  case SDLK_PAUSE:
-	  case SDLK_p:
+	  case SDLK_P:
 		return BTN_PAUSE;
 	  case SDLK_SPACE:
 		return BTN_START;
@@ -148,9 +148,9 @@ FIXME: This should be replaced by a configurable mapping system.
 		return BTN_INC;
 	  case SDLK_KP_MINUS:
 		return BTN_DEC;
-	  case SDLK_y:
+	  case SDLK_Y:
 		return BTN_YES;
-	  case SDLK_n:
+	  case SDLK_N:
 		return BTN_NO;
 	  case SDLK_BACKSPACE:
 		return BTN_BACK;

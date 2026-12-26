@@ -832,15 +832,15 @@ int audio_wave_load(int wid, const char *name, int looped)
 	{
 		switch (spec.format)
 		{
-		  case AUDIO_S8:
+		  case SDL_AUDIO_S8:
 			wavetab[wid].format = AF_MONO8;
 			break;
-		  case AUDIO_S16SYS:
+		  case SDL_AUDIO_S16:
 			wavetab[wid].format = AF_MONO16;
 			break;
 		  default:
 			log_printf(ELOG, "sound_load(): Unsupported wave format!\n");
-			SDL_FreeWAV((Uint8 *)(wavetab[wid].data.si8));
+			SDL_free((Uint8 *)(wavetab[wid].data.si8));
 			res = -1;
 			break;
 		}
@@ -862,7 +862,7 @@ int audio_wave_load(int wid, const char *name, int looped)
 		audio_wave_load_mem(wid, data, size, looped);
 
 	if(using_loadwav)
-		SDL_FreeWAV(data);
+		SDL_free(data);
 	else
 		free(data);
 

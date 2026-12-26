@@ -23,6 +23,7 @@
 #include "window.h"
 #include "gfxengine.h"
 #include "sofont.h"
+#include "kobo_sdl3.h"
 
 #define	SELECT	if(selected != this) _select();
 
@@ -50,7 +51,7 @@ window_t::window_t()
 window_t::~window_t()
 {
 	if(_offscreen && surface)
-		SDL_FreeSurface(surface);
+		SDL_DestroySurface(surface);
 	if(selected == this)
 		selected = NULL;
 	unlink();
@@ -64,7 +65,7 @@ void window_t::init(gfxengine_t *e)
 	ys = engine->ys;
 	if(_offscreen && surface)
 	{
-		SDL_FreeSurface(surface);
+		SDL_DestroySurface(surface);
 		surface = NULL;
 	}
 	_offscreen = 0;
@@ -137,14 +138,14 @@ int window_t::offscreen()
 		return 0;	// Already offscreen!
 	visible(0);
 	_offscreen = 1;
-	SDL_Surface *s = SDL_CreateRGBSurface(SDL_SWSURFACE,
+	SDL_Surface *s = CompatCreateRGBSurface(SDL_SWSURFACE,
 			phys_rect.w, phys_rect.h,
 			32, 0xff000000, 0x00ff0000,
 			0x0000ff00, 0x000000ff);
 	if(!s)
 		return -1;
-	surface = SDL_ConvertSurfaceFormat(s, SDL_PIXELFORMAT_ARGB8888, 0);
-	SDL_FreeSurface(s);
+	surface = SDL_ConvertSurface(s, SDL_PIXELFORMAT_ARGB8888);
+	SDL_DestroySurface(s);
 	if(!surface)
 		return -1;
 	return 0;
@@ -163,7 +164,7 @@ void window_t::_select()
 	SDL_Rect r = phys_rect;
 	selected = this;
 	if(surface)
-		SDL_SetClipRect(surface, &r);
+		SDL_SetSurfaceClipRect(surface, &r);
 }
 
 
@@ -252,7 +253,7 @@ Uint32 window_t::map_rgb(Uint8 r, Uint8 g, Uint8 b)
 		return 0;
 
 	if(surface)
-		return SDL_MapRGB(surface->format, r, g, b);
+		return SDL_MapSurfaceRGB(surface, r, g, b);
 	else
 		return 0xffffff;
 }
@@ -267,7 +268,7 @@ Uint32 window_t::map_rgb(Uint32 rgb)
 	Uint8 b = rgb & 0xff;
 
 	if(surface)
-		return SDL_MapRGB(surface->format, r, g, b);
+		return SDL_MapSurfaceRGB(surface, r, g, b);
 	else
 		return 0xffffff;
 }
@@ -287,7 +288,7 @@ void window_t::colorkey(Uint32 color)
 		return;
 	if(!_offscreen)
 		return;
-	SDL_SetColorKey(surface, SDL_TRUE, color);
+	SDL_SetSurfaceColorKey(surface, true, color);
 }
 
 void window_t::colorkey()
@@ -298,7 +299,7 @@ void window_t::colorkey()
 		return;
 	if(!_offscreen)
 		return;
-	SDL_SetColorKey(surface, 0, 0);
+	SDL_SetSurfaceColorKey(surface, 0, 0);
 }
 
 void window_t::alpha(float a)
@@ -481,13 +482,13 @@ void window_t::clear(SDL_Rect *r)
 		dr.y += phys_rect.y;
 	}
 	if((-1 == bg_bank) && (-1 == bg_frame))
-		SDL_FillRect(surface, &dr, bgcolor);
+		SDL_FillSurfaceRect(surface, &dr, bgcolor);
 	else
 	{
 		s_sprite_t *s = engine->get_sprite(bg_bank, bg_frame);
 		if(!s || !s->surface)
 		{
-			SDL_FillRect(surface, &dr, bgcolor);
+			SDL_FillSurfaceRect(surface, &dr, bgcolor);
 			return;
 		}
 		SDL_BlitSurface(s->surface, &sr, surface, &dr);
@@ -512,7 +513,7 @@ void window_t::point(int _x, int _y)
 	r.w = x2 - _x;
 	r.h = y2 - _y;
 	if(surface)
-		SDL_FillRect(surface, &r, fgcolor);
+		SDL_FillSurfaceRect(surface, &r, fgcolor);
 }
 
 
@@ -532,7 +533,7 @@ void window_t::fillrect(int _x, int _y, int w, int h)
 	r.w = x2 - _x;
 	r.h = y2 - _y;
 	if(surface)
-		SDL_FillRect(surface, &r, fgcolor);
+		SDL_FillSurfaceRect(surface, &r, fgcolor);
 }
 
 
@@ -561,7 +562,7 @@ void window_t::fillrect_fxp(int _x, int _y, int w, int h)
 	r.w = w;
 	r.h = h;
 	if(surface)
-		SDL_FillRect(surface, &r, fgcolor);
+		SDL_FillSurfaceRect(surface, &r, fgcolor);
 }
 
 

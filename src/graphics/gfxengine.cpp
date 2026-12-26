@@ -21,6 +21,7 @@
 
 #define	DBG(x)	x
 
+#include "sdl3_window_compat.h"
 #include "logger.h"
 
 #include <string.h>
@@ -28,7 +29,7 @@
 
 #include "gfxengine.h"
 #include "filters.h"
-#include "SDL_image.h"
+#include <SDL3_image/SDL_image.h>
 #include "glSDL.h"
 #include "sofont.h"
 #include "window.h"
@@ -457,9 +458,12 @@ void gfxengine_t::dither(int type, int _broken_rgba8)
 		else
 		{
 			df->args.x = 0;
-			df->args.r = 1<<(screen_surface->format->Rloss-1);
-			df->args.g = 1<<(screen_surface->format->Gloss-1);
-			df->args.b = 1<<(screen_surface->format->Bloss-1);
+			df->args.r = 1 << (SDL_GetPixelFormatDetails(screen_surface->format)->Rbits < 8 ?
+					7 - SDL_GetPixelFormatDetails(screen_surface->format)->Rbits : 0);
+			df->args.g = 1 << (SDL_GetPixelFormatDetails(screen_surface->format)->Gbits < 8 ?
+					7 - SDL_GetPixelFormatDetails(screen_surface->format)->Gbits : 0);
+			df->args.b = 1 << (SDL_GetPixelFormatDetails(screen_surface->format)->Bbits < 8 ?
+					7 - SDL_GetPixelFormatDetails(screen_surface->format)->Bbits : 0);
 		}
 	}
 	else
@@ -767,7 +771,7 @@ int gfxengine_t::show()
 
 	log_printf(DLOG, "Opening screen...\n");
 	if(!SDL_WasInit(SDL_INIT_VIDEO))
-		if(SDL_InitSubSystem(SDL_INIT_VIDEO) == -1)
+		if(!SDL_InitSubSystem(SDL_INIT_VIDEO))
 		{
 			log_printf(ELOG, "Failed to initialize SDL!\n");
 			return -2;
@@ -780,9 +784,8 @@ int gfxengine_t::show()
 		sdl_window = NULL;
 	}
 
-	sdl_window = SDL_CreateWindow(_title ? _title : "KoboDeluxe",
-			SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-			_width, _height, SDL_WINDOW_SHOWN);
+	sdl_window = CompatCreateWindow(_title ? _title : "KoboDeluxe",
+			_width, _height, 0, 0);
 	if(!sdl_window)
 	{
 		log_printf(ELOG, "Failed to open display!\n");
@@ -798,7 +801,7 @@ int gfxengine_t::show()
 	/* SDL2: no HW surface or true double buffering. */
 	shadow(0);
 	doublebuffer(0);
-	SDL_ShowCursor(_cursor);
+	if(_cursor) SDL_ShowCursor(); else SDL_HideCursor();
 	cs_engine_set_size(csengine, _width, _height);
 	csengine->filter = use_interpolation;
 
@@ -853,7 +856,7 @@ void gfxengine_t::hide(void)
 
 	if(softbuf)
 	{
-		SDL_FreeSurface(softbuf);
+		SDL_DestroySurface(softbuf);
 		softbuf = NULL;
 	}
 	screen_surface = NULL;
@@ -915,8 +918,10 @@ void gfxengine_t::__invalidate(int page, SDL_Rect *rect, window_t *window)
 	/* Horizontal intersection */
 	Amin = dr.x;
 	Amax = Amin + dr.w;
-	Bmin = screen_surface->clip_rect.x;
-	Bmax = Bmin + screen_surface->clip_rect.w;
+	SDL_Rect clip;
+	SDL_GetSurfaceClipRect(screen_surface, &clip);
+	Bmin = clip.x;
+	Bmax = Bmin + clip.w;
 	if(Bmin > Amin)
 	        Amin = Bmin;
 	dr.x = Amin;
@@ -927,8 +932,8 @@ void gfxengine_t::__invalidate(int page, SDL_Rect *rect, window_t *window)
 	/* Vertical intersection */
 	Amin = dr.y;
 	Amax = Amin + dr.h;
-	Bmin = screen_surface->clip_rect.y;
-	Bmax = Bmin + screen_surface->clip_rect.h;
+	Bmin = clip.y;
+	Bmax = Bmin + clip.h;
 	if(Bmin > Amin)
 	        Amin = Bmin;
 	dr.y = Amin;
@@ -1032,7 +1037,7 @@ void gfxengine_t::cursor(int csr)
 {
 	_cursor = csr;
 	if(screen_surface)
-		SDL_ShowCursor(csr);
+		if(csr) SDL_ShowCursor(); else SDL_HideCursor();
 }
 
 
@@ -1137,8 +1142,8 @@ void gfxengine_t::frame()
 	SDL_Event ev;
 	while(SDL_PollEvent(&ev))
 	{
-		if(ev.type == SDL_KEYDOWN)
-			if(ev.key.keysym.sym == SDLK_ESCAPE)
+		if(ev.type == SDL_EVENT_KEY_DOWN)
+			if(ev.key.key == SDLK_ESCAPE)
 				stop();
 	}
 }

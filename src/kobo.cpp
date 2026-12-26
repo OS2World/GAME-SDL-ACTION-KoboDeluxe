@@ -440,15 +440,14 @@ int KOBO_main::quit_requested()
 	{
 		switch(e.type)
 		{
-		  case SDL_QUIT:
+		  case SDL_EVENT_QUIT:
 			exit_game_fast = 1;
 			break;
-		  case SDL_WINDOWEVENT:
-			if(e.window.event == SDL_WINDOWEVENT_EXPOSED)
+		  case SDL_EVENT_WINDOW_EXPOSED:
 			gengine->invalidate();
 			break;
-		  case SDL_KEYUP:
-			switch(e.key.keysym.sym)
+		  case SDL_EVENT_KEY_UP:
+			switch(e.key.key)
 			{
 			  case SDLK_ESCAPE:
 				if(escape_hammering())
@@ -462,7 +461,7 @@ int KOBO_main::quit_requested()
 	}
 	if(exit_game_fast)
 		return 1;
-	return SDL_QuitRequested();
+	return SDL_HasEvent(SDL_EVENT_QUIT);
 }
 
 
@@ -1206,7 +1205,7 @@ int KOBO_main::load_graphics(prefs_t *p)
 		return -10;
 	RGN_FreeRegion(logo_region);
 	logo_region = RGN_ScanMask(s->surface,
-			SDL_MapRGB(s->surface->format, 255, 255, 255));
+			SDL_MapSurfaceRGB(s->surface, 255, 255, 255));
 	if(!logo_region)
 	{
 		log_printf(ELOG, "Could not create logo region!\n");
@@ -1243,18 +1242,18 @@ int KOBO_main::init_js(prefs_t *p)
 	/* Activate Joystick sub-sys if we are using it */
 	if(p->use_joystick)
 	{
-		if(SDL_InitSubSystem(SDL_INIT_JOYSTICK) < 0)
+		if(!SDL_InitSubSystem(SDL_INIT_JOYSTICK))
 		{
 			log_printf(ELOG, "Error setting up joystick!\n");
 			return -1;
 		}
-		p->number_of_joysticks = SDL_NumJoysticks();
+		SDL_JoystickID *joy_ids = SDL_GetJoysticks(&p->number_of_joysticks);
 		if(p->number_of_joysticks > 0)
 		{
-			SDL_JoystickEventState(SDL_ENABLE);
+			SDL_SetJoystickEventsEnabled(true);
 			if(p->joystick_no >= p->number_of_joysticks)
 				p->joystick_no = 0;
-			joystick = SDL_JoystickOpen(p->joystick_no);
+			joystick = SDL_OpenJoystick(joy_ids[p->joystick_no]);
 			if(!joystick)
 			{
 				SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
@@ -1281,8 +1280,8 @@ void KOBO_main::close_js()
 	if(!joystick)
 		return;
 
-	if(SDL_JoystickGetAttached(joystick))
-		SDL_JoystickClose(joystick);
+	if(SDL_JoystickConnected(joystick))
+		SDL_CloseJoystick(joystick);
 	joystick = NULL;
 
 	SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
@@ -1598,8 +1597,8 @@ void kobo_gfxengine_t::frame()
 		int k, ms;
 		switch (ev.type)
 		{
-		  case SDL_KEYDOWN:
-			switch(ev.key.keysym.sym)
+		  case SDL_EVENT_KEY_DOWN:
+			switch(ev.key.key)
 			{
 #ifdef PROFILE_AUDIO
 			  case SDLK_F10:
@@ -1608,7 +1607,7 @@ void kobo_gfxengine_t::frame()
 			  case SDLK_F12:
 				audio_print_info();
 				break;
-			  case SDLK_r:
+			  case SDLK_R:
 			  {
 				audio_channel_stop(-1, -1);
 				int startt = SDL_GetTicks();
@@ -1627,9 +1626,9 @@ void kobo_gfxengine_t::frame()
 				break;
 			  case SDLK_RETURN:
 				ms = SDL_GetModState();
-				if(ms & (KMOD_CTRL | KMOD_SHIFT | KMOD_GUI))
+				if(ms & (SDL_KMOD_CTRL | SDL_KMOD_SHIFT | SDL_KMOD_GUI))
 					break;
-				if(!(ms & KMOD_ALT))
+				if(!(ms & SDL_KMOD_ALT))
 					break;
 				km.pause_game();
 				prefs->fullscreen = !prefs->fullscreen;
@@ -1641,18 +1640,18 @@ void kobo_gfxengine_t::frame()
 			  case SDLK_PRINTSCREEN:
 			  case SDLK_SYSREQ:
 // FIXME: Doesn't this trigger when entering names and stuff...?
-			  case SDLK_s:
+			  case SDLK_S:
 				gengine->screenshot();
 				break;
 			  default:
 				break;
 			}
-			k = gamecontrol.map(ev.key.keysym.sym);
+			k = gamecontrol.map(ev.key.key);
 			gamecontrol.press(k);
 			gsm.press(k, 0);
 			break;
-		  case SDL_KEYUP:
-			if((ev.key.keysym.sym == SDLK_ESCAPE) && km.escape_hammering())
+		  case SDL_EVENT_KEY_UP:
+			if((ev.key.key == SDLK_ESCAPE) && km.escape_hammering())
 			{
 				km.pause_game();
 				prefs->fullscreen = 0;
@@ -1675,7 +1674,7 @@ void kobo_gfxengine_t::frame()
 				gsm.push(&st_error);
 				return;
 			}
-			k = gamecontrol.map(ev.key.keysym.sym);
+			k = gamecontrol.map(ev.key.key);
 			if(k == SDLK_PAUSE)
 			{
 				gamecontrol.press(BTN_PAUSE);
@@ -1687,17 +1686,17 @@ void kobo_gfxengine_t::frame()
 				gsm.release(k);
 			}
 			break;
-		  case SDL_WINDOWEVENT:
-			if(ev.window.event == SDL_WINDOWEVENT_EXPOSED)
-				gengine->invalidate();
-			else if(ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST)
-				km.pause_game();
+		  case SDL_EVENT_WINDOW_EXPOSED:
+			gengine->invalidate();
 			break;
-		  case SDL_QUIT:
+		  case SDL_EVENT_WINDOW_FOCUS_LOST:
+			km.pause_game();
+			break;
+		  case SDL_EVENT_QUIT:
 			/*gsm.press(BTN_CLOSE);*/
 			km.brutal_quit();
 			break;
-		  case SDL_JOYBUTTONDOWN:
+		  case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
 			if(ev.jbutton.button == km.js_fire)
 			{
 				gamecontrol.press(BTN_FIRE);
@@ -1709,14 +1708,14 @@ void kobo_gfxengine_t::frame()
 				gsm.press(BTN_START);
 			}
 			break;
-		  case SDL_JOYBUTTONUP:
+		  case SDL_EVENT_JOYSTICK_BUTTON_UP:
 			if(ev.jbutton.button == km.js_fire)
 			{
 				gamecontrol.release(BTN_FIRE);
 				gsm.release(BTN_FIRE);
 			}
 			break;
-		  case SDL_JOYAXISMOTION:
+		  case SDL_EVENT_JOYSTICK_AXIS_MOTION:
 			// FIXME: We will want to allow these to be
 			// redefined, but for now, this works ;-)
 			if(ev.jaxis.axis == km.js_lr)
@@ -1761,7 +1760,7 @@ void kobo_gfxengine_t::frame()
 				}
 
 			}
-		  case SDL_MOUSEMOTION:
+		  case SDL_EVENT_MOUSE_MOTION:
 			mouse_x = (int)(ev.motion.x / gengine->xscale()) - km.xoffs;
 			mouse_y = (int)(ev.motion.y / gengine->yscale()) - km.yoffs;
 			if(prefs->use_mouse)
@@ -1769,7 +1768,7 @@ void kobo_gfxengine_t::frame()
 						mouse_x - 8 - MARGIN - WSIZE/2,
 						mouse_y - MARGIN - WSIZE/2);
 			break;
-		  case SDL_MOUSEBUTTONDOWN:
+		  case SDL_EVENT_MOUSE_BUTTON_DOWN:
 			mouse_x = (int)(ev.motion.x / gengine->xscale()) - km.xoffs;
 			mouse_y = (int)(ev.motion.y / gengine->yscale()) - km.yoffs;
 			gsm.press(BTN_FIRE);
@@ -1793,7 +1792,7 @@ void kobo_gfxengine_t::frame()
 				gamecontrol.press(BTN_FIRE);
 			}
 			break;
-		  case SDL_MOUSEBUTTONUP:
+		  case SDL_EVENT_MOUSE_BUTTON_UP:
 			mouse_x = (int)(ev.motion.x / gengine->xscale()) - km.xoffs;
 			mouse_y = (int)(ev.motion.y / gengine->yscale()) - km.yoffs;
 			if(prefs->use_mouse)

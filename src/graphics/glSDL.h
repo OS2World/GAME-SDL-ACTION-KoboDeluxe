@@ -20,7 +20,11 @@
  */
 
 /* We're still using SDL datatypes here - we just add some stuff. */
-#include "SDL.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <SDL3/SDL.h>
 
 /*
  * Ignore the flag from SDL w/ glSDL backend, since we're going
@@ -43,7 +47,7 @@ extern "C" {
 #endif
 
 #if (SDL_MAJOR_VERSION <= 1) && (SDL_MINOR_VERSION <= 2) &&	\
-		(SDL_PATCHLEVEL < 5)
+		(SDL_MICRO_VERSION < 5)
 #warning glSDL: Using SDL version 1.2.5 or later is strongly recommended!
 #endif
 
@@ -129,7 +133,7 @@ int glSDL_SetAlpha(SDL_Surface *surface, Uint32 flag, Uint8 alpha);
  * Note that this function takes both SDL_Surfaces and
  * glSDL_Surfaces.
  */
-SDL_bool glSDL_SetClipRect(SDL_Surface *surface, SDL_Rect *rect);
+bool glSDL_SetClipRect(SDL_Surface *surface, SDL_Rect *rect);
 
 int glSDL_BlitSurface(SDL_Surface *src, SDL_Rect *srcrect,
 			 SDL_Surface *dst, SDL_Rect *dstrect);
@@ -192,19 +196,19 @@ int glSDL_SaveBMP(SDL_Surface *surface, const char *file);
 #define	SDL_UpdateRects			glSDL_UpdateRects
 #define	SDL_UpdateRect			glSDL_UpdateRect
 #define	SDL_Flip			glSDL_Flip
-#define	SDL_FreeSurface			glSDL_FreeSurface
+#define	SDL_DestroySurface			glSDL_FreeSurface
 #define	SDL_LockSurface			glSDL_LockSurface
 #define	SDL_UnlockSurface		glSDL_UnlockSurface
-#define	SDL_SetColorKey			glSDL_SetColorKey
+#define	SDL_SetSurfaceColorKey			glSDL_SetColorKey
 #define	SDL_SetAlpha			glSDL_SetAlpha
-#define	SDL_SetClipRect			glSDL_SetClipRect
+#define	SDL_SetSurfaceClipRect			glSDL_SetClipRect
 #undef	SDL_BlitSurface
 #define	SDL_BlitSurface			glSDL_BlitSurface
-#define	SDL_FillRect			glSDL_FillRect
+#define	SDL_FillSurfaceRect			glSDL_FillRect
 #define	SDL_DisplayFormat		glSDL_DisplayFormat
 #define	SDL_DisplayFormatAlpha		glSDL_DisplayFormatAlpha
 #define	SDL_ConvertSurface		glSDL_ConvertSurface
-#define	SDL_CreateRGBSurface		glSDL_CreateRGBSurface
+#define	CompatCreateRGBSurface		glSDL_CreateRGBSurface
 #define	SDL_CreateRGBSurfaceFrom	glSDL_CreateRGBSurfaceFrom
 #undef	SDL_AllocSurface
 #define SDL_AllocSurface		glSDL_CreateRGBSurface
@@ -221,7 +225,7 @@ int glSDL_SaveBMP(SDL_Surface *surface, const char *file);
 #ifdef	HAVE_OPENGL
 
 /* Some extra overloading for common external lib calls... */
-#include "SDL_image.h"
+#include <SDL3_image/SDL_image.h>
 #ifdef __cplusplus
 extern "C" {
 #endif

@@ -1,3 +1,5 @@
+SHELL = sh
+SDL3DIR ?= ../../LIBs/LIB-SDL3
 CC      = gcc
 CXX     = g++
 
@@ -5,7 +7,7 @@ DEFINES = -DHAVE_SNPRINTF -DHAVE_VSNPRINTF -DHAVE_ATEXIT \
           -DHAVE_LIBSDL_IMAGE -DVERSION=\"0.5.1\" -DPACKAGE=\"KoboDeluxe\" \
           -DIS_OS2_HOST \
           -DKOBO_DATA_DIR=\".\" \
-          -DKOBO_SCORE_DIR=\".\" \
+          -DKOBO_SCORE_DIR=\"./scores\" \
           -DKOBO_CONFIG_DIR=\".\" \
           -DKOBO_CONFIG_FILE=\"kobodl.cfg\" \
           -DSYSCONF_DIR=\".\"
@@ -23,14 +25,12 @@ WARNFLAGS = -Wall \
 
 CFLAGS   = -O2 -MMD -MP $(WARNFLAGS) \
            -Isrc -Isrc/graphics -Isrc/sound -Isrc/eel -Idata/sfx \
-           -I/@unixroot/usr/include -I/@unixroot/usr/include/SDL2 \
+           -mstackrealign -I$(SDL3DIR)/sdl3/include -I$(SDL3DIR)/addons/image/include \
            $(DEFINES)
 CXXFLAGS = $(CFLAGS) -Wno-literal-suffix
 
 LDFLAGS  = -Zomf -Zhigh-mem -Zmap
-LIBS     = /@unixroot/usr/lib/SDL2_dll.a \
-           /@unixroot/usr/lib/SDL2_image_dll.a \
-           /@unixroot/usr/lib/SDL2_mixer_dll.a
+LIBS     = $(SDL3DIR)/addons/out/sdl3img.a $(SDL3DIR)/package/out/sdl3.a
 
 TARGET   = kobodl.exe
 
@@ -87,7 +87,10 @@ ALLOBJS = $(KOBOOBJS) $(GRFXOBJS) $(SNDOBJS) $(EELOBJS)
 # ---------------------------------------------------------------
 # Build rules
 # ---------------------------------------------------------------
-all: $(TARGET)
+all: $(TARGET) dlls
+
+dlls:
+	cp $(SDL3DIR)/sdl3.dll $(SDL3DIR)/addons/sdl3img.dll .
 
 $(TARGET): $(ALLOBJS) src/kobodl.def
 	$(CXX) $(LDFLAGS) -o $@ $(ALLOBJS) $(LIBS) src/kobodl.def

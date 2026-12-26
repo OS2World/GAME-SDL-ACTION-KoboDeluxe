@@ -30,7 +30,7 @@
 #include <math.h>
 
 #if HAS_SDL_OPENGL_H
-#include "SDL_opengl.h"
+#include <SDL3/SDL_opengl.h>
 #else
 #ifdef WIN32
 #include <windows.h>
@@ -638,7 +638,7 @@ static int glSDL_AddTexInfo(SDL_Surface *surface)
 	if(CalcChop(surface, txi) < 0)
 		return -3;
 
-	SDL_SetClipRect(surface, NULL);
+	SDL_SetSurfaceClipRect(surface, NULL);
 
 	return 0;
 }
@@ -659,7 +659,7 @@ static SDL_Surface *CreateRGBSurface(int w, int h)
 	gmask = 0x0000ff00;
 	bmask = 0x00ff0000;
 #endif
-	s = SDL_CreateRGBSurface(SDL_SWSURFACE, w, h,
+	s = CompatCreateRGBSurface(SDL_SWSURFACE, w, h,
 			bits, rmask, gmask, bmask, 0);
 	if(s)
 		GLSDL_FIX_SURFACE(s);
@@ -686,7 +686,7 @@ static SDL_Surface *CreateRGBASurface(int w, int h)
 	bmask = 0x00ff0000;
 	amask = 0xff000000;
 #endif
-	s = SDL_CreateRGBSurface(SDL_SWSURFACE, w, h,
+	s = CompatCreateRGBSurface(SDL_SWSURFACE, w, h,
 			bits, rmask, gmask, bmask, amask);
 	if(s)
 		GLSDL_FIX_SURFACE(s);
@@ -763,9 +763,9 @@ static void key2alpha(SDL_Surface *surface)
 #ifdef CKSTATS
 	int transp = 0;
 #endif
-	Uint32 rgbmask = surface->format->Rmask |
-			surface->format->Gmask |
-			surface->format->Bmask;
+	Uint32 rgbmask = SDL_GetPixelFormatDetails(surface->format)->Rmask |
+			SDL_GetPixelFormatDetails(surface->format)->Gmask |
+			SDL_GetPixelFormatDetails(surface->format)->Bmask;
 	Uint32 ckey = surface->format->colorkey & rgbmask;
 	if(SDL_LockSurface(surface) < 0)
 		return;
@@ -833,7 +833,7 @@ void glSDL_Quit(void)
 		if(fake_screen)
 		{
 			glSDL_FreeTexInfo(fake_screen);
-			SDL_FreeSurface(fake_screen);
+			SDL_DestroySurface(fake_screen);
 			fake_screen = NULL;
 		}
 		UnloadGL();
@@ -880,7 +880,7 @@ SDL_Surface *glSDL_SetVideoMode(int width, int height, int bpp, Uint32 flags)
 		if(fake_screen)
 		{
 			glSDL_FreeTexInfo(fake_screen);
-			SDL_FreeSurface(fake_screen);
+			SDL_DestroySurface(fake_screen);
 			fake_screen = NULL;
 		}
 		UnloadGL();
@@ -1048,7 +1048,7 @@ void glSDL_FreeSurface(SDL_Surface *surface)
 	if(!surface)
 		return;
 	glSDL_FreeTexInfo(surface);
-	SDL_FreeSurface(surface);
+	SDL_DestroySurface(surface);
 }
 
 
@@ -1069,7 +1069,7 @@ int glSDL_LockSurface(SDL_Surface *surface)
 
 			gl.PixelStorei(GL_UNPACK_ROW_LENGTH,
 					fake_screen->pitch /
-					fake_screen->format->BytesPerPixel);
+					SDL_BYTESPERPIXEL(fake_screen->format));
 
 			gl.ReadPixels(0, 0, fake_screen->w, fake_screen->h,
 					GL_RGB, GL_UNSIGNED_BYTE,
@@ -1107,7 +1107,7 @@ void glSDL_UnlockSurface(SDL_Surface *surface)
 
 int glSDL_SetColorKey(SDL_Surface *surface, Uint32 flag, Uint32 key)
 {
-	int res = SDL_SetColorKey(surface, flag, key);
+	int res = SDL_SetSurfaceColorKey(surface, flag, key);
 	if(res < 0)
 		return res;
 	/*
@@ -1135,19 +1135,19 @@ int glSDL_SetAlpha(SDL_Surface *surface, Uint32 flag, Uint8 alpha)
 }
 
 
-SDL_bool glSDL_SetClipRect(SDL_Surface *surface, SDL_Rect *rect)
+bool glSDL_SetClipRect(SDL_Surface *surface, SDL_Rect *rect)
 {
-	SDL_bool res;
+	bool res;
 	SDL_Surface *screen;
 	SDL_Rect fsr;
 	if(!surface)
-		return SDL_FALSE;
+		return false;
 
 	screen = SDL_GetVideoSurface();
 
-	res = SDL_SetClipRect(surface, rect);
+	res = SDL_SetSurfaceClipRect(surface, rect);
 	if(!res)
-		return SDL_FALSE;
+		return false;
 
 	if(!rect)
 	{
@@ -1165,8 +1165,8 @@ SDL_bool glSDL_SetClipRect(SDL_Surface *surface, SDL_Rect *rect)
 		r.w = rect->w;
 		r.h = rect->h;
 		surface = screen;
-		SDL_SetClipRect(surface, rect);
-		return SDL_TRUE;
+		SDL_SetSurfaceClipRect(surface, rect);
+		return true;
 	}
 	return res;
 }
@@ -1186,7 +1186,7 @@ static int glSDL_BlitFromGL(SDL_Rect *srcrect,
 
 	/* Abuse the fake screen buffer a little. */
 	gl.PixelStorei(GL_UNPACK_ROW_LENGTH, fake_screen->pitch /
-			fake_screen->format->BytesPerPixel);
+			SDL_BYTESPERPIXEL(fake_screen->format));
 	if(srcrect)
 	{
 		sr = *srcrect;
@@ -1643,7 +1643,7 @@ static int glSDL_BlitGL(SDL_Surface *src, SDL_Rect *srcrect,
 	 * and alpha channel in combination - to stay SDL 2D compatible.
 	 */
 	if((src->flags & SDL_SRCALPHA) &&
-			(!src->format->Amask || (src->flags & SDL_SRCCOLORKEY)))
+			(!SDL_GetPixelFormatDetails(src->format)->Amask || (src->flags & SDL_SRCCOLORKEY)))
 		alpha = src->format->alpha;
 	else
 		alpha = 255;
@@ -1750,7 +1750,7 @@ int glSDL_FillRect(SDL_Surface *dst, SDL_Rect *dstrect, Uint32 color)
 	if(vs != dst)
 		glSDL_Invalidate(dst, dstrect);
 	if((vs != dst) || !USING_GLSDL)
-		return SDL_FillRect(dst, dstrect, color);
+		return SDL_FillSurfaceRect(dst, dstrect, color);
 
 	if(dstrect)
 	{
@@ -1822,7 +1822,7 @@ SDL_Surface *glSDL_DisplayFormat(SDL_Surface *surface)
 	{
 		int use_rgba = (surface->flags & SDL_SRCCOLORKEY) ||
 				((surface->flags & SDL_SRCALPHA) &&
-				surface->format->Amask);
+				SDL_GetPixelFormatDetails(surface->format)->Amask);
 		if(use_rgba)
 			tmp = SDL_ConvertSurface(surface, &RGBAfmt, SDL_SWSURFACE);
 		else
@@ -1839,11 +1839,11 @@ SDL_Surface *glSDL_DisplayFormat(SDL_Surface *surface)
 			 * or we'll run into trouble when converting,
 			 * in particular from indexed color formats.
 			 */
-			SDL_SetColorKey(tmp, SDL_SRCCOLORKEY,
+			SDL_SetSurfaceColorKey(tmp, SDL_SRCCOLORKEY,
 					surface->format->colorkey);
 			key2alpha(tmp);
 		}
-		SDL_SetColorKey(tmp, 0, 0);
+		SDL_SetSurfaceColorKey(tmp, 0, 0);
 
 		if(use_rgba)
 			s = CreateRGBASurface(surface->w, surface->h);
@@ -1883,7 +1883,7 @@ SDL_Surface *glSDL_DisplayFormatAlpha(SDL_Surface *surface)
 		GLSDL_FIX_SURFACE(tmp);
 
 		SDL_SetAlpha(tmp, 0, 0);
-		SDL_SetColorKey(tmp, 0, 0);
+		SDL_SetSurfaceColorKey(tmp, 0, 0);
 		s = CreateRGBASurface(surface->w, surface->h);
 		if(!s)
 		{
@@ -1895,7 +1895,7 @@ SDL_Surface *glSDL_DisplayFormatAlpha(SDL_Surface *surface)
 
 		if(surface->flags & SDL_SRCCOLORKEY)
 		{
-			SDL_SetColorKey(s, SDL_SRCCOLORKEY,
+			SDL_SetSurfaceColorKey(s, SDL_SRCCOLORKEY,
 					surface->format->colorkey);
 			key2alpha(s);
 		}
@@ -1928,7 +1928,7 @@ SDL_Surface *glSDL_CreateRGBSurface
 			(Uint32 flags, int width, int height, int depth, 
 			Uint32 Rmask, Uint32 Gmask, Uint32 Bmask, Uint32 Amask)
 {
-	SDL_Surface *s = SDL_CreateRGBSurface(flags, width, height, depth, 
+	SDL_Surface *s = CompatCreateRGBSurface(flags, width, height, depth, 
 			Rmask, Gmask, Bmask, Amask);
 	if(s)
 		GLSDL_FIX_SURFACE(s);
@@ -1992,13 +1992,13 @@ static int InitTexture(SDL_Surface *datasurf, glSDL_TexInfo *txi, int tex)
 	gl.GenTextures(1, (unsigned int *)&txi->texture[tex]);
 	gl.BindTexture(GL_TEXTURE_2D, txi->texture[tex]);
 	gl.PixelStorei(GL_UNPACK_ROW_LENGTH, datasurf->pitch /
-			datasurf->format->BytesPerPixel);
+			SDL_BYTESPERPIXEL(datasurf->format));
 	gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 	gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 	gl.TexImage2D(GL_TEXTURE_2D, 0,
-			datasurf->format->Amask ? GL_RGBA8 : GL_RGB8,
+			SDL_GetPixelFormatDetails(datasurf->format)->Amask ? GL_RGBA8 : GL_RGB8,
 			txi->texsize, txi->texsize, 0,
-			datasurf->format->Amask ? GL_RGBA : GL_RGB,
+			SDL_GetPixelFormatDetails(datasurf->format)->Amask ? GL_RGBA : GL_RGB,
 			GL_UNSIGNED_BYTE, NULL);
 	print_glerror(1);
 	return 0;
@@ -2008,7 +2008,7 @@ static int InitTexture(SDL_Surface *datasurf, glSDL_TexInfo *txi, int tex)
 /* Image tiled horizontally (wide surface), or not at all */
 static int UploadHoriz(SDL_Surface *datasurf, glSDL_TexInfo *txi)
 {
-	int bpp = datasurf->format->BytesPerPixel;
+	int bpp = SDL_BYTESPERPIXEL(datasurf->format);
 	int res;
 	int tex = 0;
 	int fromx = 0;
@@ -2030,7 +2030,7 @@ static int UploadHoriz(SDL_Surface *datasurf, glSDL_TexInfo *txi)
 		}
 		gl.TexSubImage2D(GL_TEXTURE_2D, 0, 0, toy,
 				thistw, txi->tileh,
-				datasurf->format->Amask ? GL_RGBA : GL_RGB,
+				SDL_GetPixelFormatDetails(datasurf->format)->Amask ? GL_RGBA : GL_RGB,
 				GL_UNSIGNED_BYTE,
 				(char *)datasurf->pixels + bpp * fromx);
 		print_glerror(2);
@@ -2066,7 +2066,7 @@ static int UploadVert(SDL_Surface *datasurf, glSDL_TexInfo *txi)
 		}
 		gl.TexSubImage2D(GL_TEXTURE_2D, 0, tox, 0,
 				txi->tilew, thisth,
-				datasurf->format->Amask ? GL_RGBA : GL_RGB,
+				SDL_GetPixelFormatDetails(datasurf->format)->Amask ? GL_RGBA : GL_RGB,
 				GL_UNSIGNED_BYTE,
 				(char *)datasurf->pixels + datasurf->pitch * fromy);
 		print_glerror(3);
@@ -2081,7 +2081,7 @@ static int UploadVert(SDL_Surface *datasurf, glSDL_TexInfo *txi)
 /* Image tiled two-way (huge surface) */
 static int UploadHuge(SDL_Surface *datasurf, glSDL_TexInfo *txi)
 {
-	int bpp = datasurf->format->BytesPerPixel;
+	int bpp = SDL_BYTESPERPIXEL(datasurf->format);
 	int res;
 	int tex = 0;
 	int y = 0;
@@ -2102,7 +2102,7 @@ static int UploadHuge(SDL_Surface *datasurf, glSDL_TexInfo *txi)
 				return res;
 			gl.TexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
 					thistw, thisth,
-					datasurf->format->Amask ? GL_RGBA : GL_RGB,
+					SDL_GetPixelFormatDetails(datasurf->format)->Amask ? GL_RGBA : GL_RGB,
 					GL_UNSIGNED_BYTE,
 					(char *)datasurf->pixels +
 					datasurf->pitch * y + bpp * x);
@@ -2238,7 +2238,7 @@ int glSDL_UploadSurface(SDL_Surface *surface)
 	else
 	{
 		DBG(fprintf(stderr, "glSDL/wrapper: WARNING: On-the-fly conversion performed!\n"));
-		if(surface->format->Amask)
+		if(SDL_GetPixelFormatDetails(surface->format)->Amask)
 			datasurf = glSDL_DisplayFormatAlpha(surface);
 		else
 			datasurf = glSDL_DisplayFormat(surface);

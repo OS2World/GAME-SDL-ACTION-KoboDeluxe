@@ -30,9 +30,10 @@ TODO: tables as needed when loading banks.
 #include <string.h>
 #include "logger.h"
 #include "glSDL.h"
-#include "SDL_image.h"
+#include <SDL3_image/SDL_image.h>
 #include "sprite.h"
 #include "filters.h"
+#include "kobo_sdl3.h"
 
 
 s_blitmodes_t s_blitmode = S_BLITMODE_AUTO;
@@ -177,7 +178,7 @@ s_sprite_t *s_new_sprite_b(s_bank_t *b, unsigned frame)
 	else
 	{
 		if(s->surface)
-			SDL_FreeSurface(s->surface);
+			SDL_DestroySurface(s->surface);
 		s->surface = NULL;
 	}
 	return s;
@@ -212,7 +213,7 @@ void s_delete_sprite_b(s_bank_t *b, unsigned frame)
 	if(!b->sprites[frame])
 		return;
 	if(b->sprites[frame]->surface)
-		SDL_FreeSurface(b->sprites[frame]->surface);
+		SDL_DestroySurface(b->sprites[frame]->surface);
 	b->sprites[frame]->surface = NULL;
 	free(b->sprites[frame]);
 	b->sprites[frame] = NULL;
@@ -355,37 +356,37 @@ static int extract_sprite(s_bank_t *bank, unsigned frame,
 	if(!s_new_sprite_b(bank, frame))
 		return -2;
 
-	tmp = SDL_CreateRGBSurface(src->flags,
+	tmp = CompatCreateRGBSurface(src->flags,
 			from->w, from->h,
-			src->format->BitsPerPixel,
-			src->format->Rmask,
-			src->format->Gmask,
-			src->format->Bmask,
-			src->format->Amask	);
+			SDL_BITSPERPIXEL(src->format),
+			SDL_GetPixelFormatDetails(src->format)->Rmask,
+			SDL_GetPixelFormatDetails(src->format)->Gmask,
+			SDL_GetPixelFormatDetails(src->format)->Bmask,
+			SDL_GetPixelFormatDetails(src->format)->Amask	);
 	if(!tmp)
 		return -3;
 
 	/* Copy the pixel data */
-	if(SDL_LockSurface(src) < 0)
+	if(!SDL_LockSurface(src))
 	{
 		log_printf(ELOG, "sprite: extract_sprite() failed to lock surface!\n");
-		SDL_FreeSurface(tmp);
+		SDL_DestroySurface(tmp);
 		return -4;
 	}
 	for(y = 0; y < tmp->h; ++y)
 	{
 		char *s = (char *)src->pixels + src->pitch * (y + from->y) +
-				from->x * src->format->BytesPerPixel;
+				from->x * SDL_BYTESPERPIXEL(src->format);
 		char *d = (char *)tmp->pixels + tmp->pitch * y;
-		memcpy(d, s, src->format->BytesPerPixel * tmp->w);
+		memcpy(d, s, SDL_BYTESPERPIXEL(src->format) * tmp->w);
 	}
 	SDL_UnlockSurface(src);
 
 	/* Copy palette, if any */
-	if(src->format->palette)
-		SDL_SetPaletteColors(tmp->format->palette,
-				src->format->palette->colors, 0,
-				src->format->palette->ncolors);
+	if(SDL_GetSurfacePalette(src))
+		SDL_SetPaletteColors(SDL_GetSurfacePalette(tmp),
+				SDL_GetSurfacePalette(src)->colors, 0,
+				SDL_GetSurfacePalette(src)->ncolors);
 
 	/* Copy alpha and colorkey */
 	{
@@ -396,8 +397,8 @@ static int extract_sprite(s_bank_t *bank, unsigned frame,
 			SDL_SetSurfaceBlendMode(tmp, SDL_BLENDMODE_BLEND);
 		}
 		Uint32 colorkey;
-		if(SDL_GetColorKey(src, &colorkey) == 0)
-			SDL_SetColorKey(tmp, SDL_TRUE, colorkey);
+		if(SDL_GetSurfaceColorKey(src, &colorkey) == 0)
+			SDL_SetSurfaceColorKey(tmp, true, colorkey);
 	}
 
 	bank->sprites[frame]->surface = tmp;
@@ -462,6 +463,7 @@ int s_copy_rect(s_container_t *c, unsigned bank,
 
 int s_load_image(s_container_t *c, unsigned bank, const char *name)
 {
+	SDL_Rect clip;
 	SDL_Surface	*src;
 	s_bank_t	*b;
 
@@ -472,21 +474,22 @@ int s_load_image(s_container_t *c, unsigned bank, const char *name)
 		return -1;
 	}
 
-	b = s_new_bank(c, bank, 1, src->clip_rect.w, src->clip_rect.h);
+	SDL_GetSurfaceClipRect(src, &clip);
+	b = s_new_bank(c, bank, 1, clip.w, clip.h);
 	if(!b)
 	{
 		log_printf(ELOG, "sprite: Failed to allocate bank for \"%s\"!\n", name);
 		return -2;
 	}
 
-	if(extract_sprite(b, 0, src, &src->clip_rect) < 0)
+	if(extract_sprite(b, 0, src, &clip) < 0)
 	{
 		log_printf(ELOG, "sprite: Something went wrong while"
 				" extracting sprite \"%s\".\n", name);
 		return -3;
 	}
 
-	SDL_FreeSurface(src);
+	SDL_DestroySurface(src);
 	__run_plugins(b, 0, 1);
 	return 0;
 }
@@ -512,7 +515,7 @@ int s_load_sprite(s_container_t *c, unsigned bank, unsigned frame,
 		return -1;
 	}
 
-	from = src->clip_rect;
+	SDL_GetSurfaceClipRect(src, &from);
 	if( (from.w != b->w) || (from.h != b->h) )
 	{
 		log_printf(ELOG, "sprite: Warning: Sprite \"%s\" cropped"
@@ -528,7 +531,7 @@ int s_load_sprite(s_container_t *c, unsigned bank, unsigned frame,
 		return -3;
 	}
 
-	SDL_FreeSurface(src);
+	SDL_DestroySurface(src);
 	__run_plugins(b, frame, 1);
 	return 0;
 }
@@ -588,7 +591,7 @@ int s_load_bank(s_container_t *c, unsigned bank, unsigned w, unsigned h,
 			}
 			++frame;
 		}
-	SDL_FreeSurface(src);
+	SDL_DestroySurface(src);
 	__run_plugins(b, 0, frames);
 	return 0;
 }

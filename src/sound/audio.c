@@ -45,8 +45,12 @@
 #include "audiodev.h"
 #endif
 
-#include "SDL.h"
-#include "SDL_audio.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_audio.h>
 #include "logger.h"
 
 #include "a_struct.h"
@@ -567,51 +571,46 @@ static int _start_oss_output()
 }
 
 
+/* SDL3 pulls data through a stream: feed it in the engine's buffer size */
+static SDL_AudioStream *_stream = NULL;
+
+static void SDLCALL _stream_callback(void *udata, SDL_AudioStream *stream,
+		int additional, int total)
+{
+	static Uint8 buf[MAX_BUFFER_SIZE * 4];	/* 16 bit stereo */
+	int chunk = a_settings.output_buffersize * 4;
+
+	(void)total;
+	if(chunk <= 0 || chunk > (int)sizeof(buf))
+		chunk = sizeof(buf);
+	while(additional > 0)
+	{
+		memset(buf, 0, chunk);
+		_audio_callback(udata, buf, chunk);
+		SDL_PutAudioStreamData(stream, buf, chunk);
+		additional -= chunk;
+	}
+}
+
+
+static void _close_SDL_output(void)
+{
+	if(_stream)
+		SDL_DestroyAudioStream(_stream);
+	_stream = NULL;
+}
+
+
 static int _start_SDL_output(void)
 {
 	SDL_AudioSpec as;
-	SDL_AudioSpec audiospec;
 
-	if(SDL_InitSubSystem(SDL_INIT_AUDIO) < 0)
+	if(!SDL_InitSubSystem(SDL_INIT_AUDIO))
 		return -2;
 
 	as.freq = a_settings.samplerate;
-	as.format = AUDIO_S16SYS;
+	as.format = SDL_AUDIO_S16;
 	as.channels = 2;
-	as.samples = (Uint16)a_settings.output_buffersize;
-	as.callback = _audio_callback;
-	if(SDL_OpenAudio(&as, &audiospec) < 0)
-		return -3;
-
-	if(audiospec.format != AUDIO_S16SYS)
-	{
-		log_printf(ELOG, "audio.c: ERROR: Only 16 bit output supported!\n");
-		SDL_CloseAudio();
-		return -4;
-	}
-
-	if(audiospec.channels != 2)
-	{
-		log_printf(ELOG, "audio.c: ERROR: Only stereo output supported!\n");
-		SDL_CloseAudio();
-		return -5;
-	}
-
-	if(a_settings.samplerate != audiospec.freq)
-	{
-		log_printf(ELOG, "audio.c: Warning: Requested fs=%d Hz, but"
-				"got %d Hz.\n", a_settings.samplerate,
-				audiospec.freq);
-		a_settings.samplerate = audiospec.freq;
-	}
-
-	if((unsigned)audiospec.samples != a_settings.output_buffersize)
-	{
-		log_printf(ELOG, "audio.c: Warning: Requested %u sample"
-				"buffer, but got %u samples.\n",
-				a_settings.output_buffersize, audiospec.samples);
-		a_settings.output_buffersize = audiospec.samples;
-	}
 
 	if(a_settings.output_buffersize > MAX_BUFFER_SIZE)
 		a_settings.buffersize = MAX_BUFFER_SIZE;
@@ -621,13 +620,15 @@ static int _start_SDL_output(void)
 	free(mixbuf);
 	mixbuf = calloc(1, a_settings.buffersize * sizeof(int) * 2);
 	if(!mixbuf)
-	{
-		SDL_CloseAudio();
 		return -1;
-	}
+
+	_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
+			&as, _stream_callback, NULL);
+	if(!_stream)
+		return -3;
 
 	_audio_running = 1;
-	SDL_PauseAudio(0);
+	SDL_ResumeAudioStreamDevice(_stream);
 	return 0;
 }
 
@@ -710,7 +711,7 @@ static void _stop_output(void)
 #endif
 	}
 	else
-		SDL_CloseAudio();
+		_close_SDL_output();
 	free(mixbuf);
 	mixbuf = NULL;
 }
@@ -737,7 +738,8 @@ void audio_lock(void)
 #endif
 	}
 	else
-		SDL_LockAudio();
+		if(_stream)
+			SDL_LockAudioStream(_stream);
 }
 
 
@@ -757,7 +759,8 @@ void audio_unlock(void)
 #endif
 	}
 	else
-		SDL_UnlockAudio();
+		if(_stream)
+			SDL_UnlockAudioStream(_stream);
 }
 #endif
 
