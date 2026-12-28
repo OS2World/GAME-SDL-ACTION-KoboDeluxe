@@ -777,6 +777,8 @@ int gfxengine_t::show()
 			return -2;
 		}
 
+	if(screen_surface)
+		SDL_DestroySurface(screen_surface);
 	screen_surface = NULL;
 	if(sdl_window)
 	{
@@ -785,13 +787,15 @@ int gfxengine_t::show()
 	}
 
 	sdl_window = CompatCreateWindow(_title ? _title : "KoboDeluxe",
-			_width, _height, 0, 0);
+			_width, _height, _fullscreen, 0);
 	if(!sdl_window)
 	{
 		log_printf(ELOG, "Failed to open display!\n");
 		return -3;
 	}
-	screen_surface = SDL_GetWindowSurface(sdl_window);
+	SDL_Surface *ws = SDL_GetWindowSurface(sdl_window);
+	if(ws)
+		screen_surface = SDL_CreateSurface(_width, _height, ws->format);
 	if(!screen_surface)
 	{
 		log_printf(ELOG, "Failed to get window surface!\n");
@@ -859,6 +863,8 @@ void gfxengine_t::hide(void)
 		SDL_DestroySurface(softbuf);
 		softbuf = NULL;
 	}
+	if(screen_surface)
+		SDL_DestroySurface(screen_surface);
 	screen_surface = NULL;
 	if(sdl_window)
 	{
@@ -1285,8 +1291,52 @@ void gfxengine_t::flip()
 		dirtyrects[0] = 0;
 	}
 
-	if(sdl_window && screen_surface)
-		SDL_UpdateWindowSurface(sdl_window);
+	present();
+}
+
+
+void gfxengine_t::present()
+{
+	if(!sdl_window || !screen_surface)
+		return;
+
+	SDL_Surface *ws = SDL_GetWindowSurface(sdl_window);
+	if(!ws)
+		return;
+
+	float s = SDL_min((float)ws->w / screen_surface->w,
+			(float)ws->h / screen_surface->h);
+	view.w = (int)(screen_surface->w * s);
+	view.h = (int)(screen_surface->h * s);
+	view.x = (ws->w - view.w) / 2;
+	view.y = (ws->h - view.h) / 2;
+	if(view.x || view.y)
+		SDL_FillSurfaceRect(ws, NULL, 0);
+	SDL_BlitSurfaceScaled(screen_surface, NULL, ws, &view,
+			SDL_SCALEMODE_NEAREST);
+	SDL_UpdateWindowSurface(sdl_window);
+}
+
+
+void gfxengine_t::toggle_fullscreen()
+{
+	if(!sdl_window)
+		return;
+
+	_fullscreen = !(SDL_GetWindowFlags(sdl_window) & SDL_WINDOW_FULLSCREEN);
+	SDL_SetWindowFullscreen(sdl_window, _fullscreen != 0);
+	SDL_SyncWindow(sdl_window);
+	present();
+}
+
+
+/* window coordinates (the mouse) to coordinates in the game's picture */
+void gfxengine_t::to_screen(float *x, float *y)
+{
+	if(!screen_surface || view.w <= 0 || view.h <= 0)
+		return;
+	*x = (*x - view.x) * screen_surface->w / view.w;
+	*y = (*y - view.y) * screen_surface->h / view.h;
 }
 
 

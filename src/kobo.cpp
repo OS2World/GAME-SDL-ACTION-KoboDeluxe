@@ -1595,6 +1595,24 @@ void kobo_gfxengine_t::frame()
 	while(SDL_PollEvent(&ev))
 	{
 		int k, ms;
+		/* Alt+Enter toggles full screen, on every screen */
+		if(ev.type == SDL_EVENT_KEY_DOWN && (ev.key.mod & SDL_KMOD_ALT) &&
+				(ev.key.key == SDLK_RETURN ||
+				 ev.key.key == SDLK_KP_ENTER))
+		{
+			if(!ev.key.repeat)
+			{
+				gengine->toggle_fullscreen();
+				prefs->fullscreen = !prefs->fullscreen;
+				prefs->changed = 1;
+			}
+			continue;
+		}
+		if(ev.type == SDL_EVENT_MOUSE_MOTION)
+			gengine->to_screen(&ev.motion.x, &ev.motion.y);
+		else if(ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
+				ev.type == SDL_EVENT_MOUSE_BUTTON_UP)
+			gengine->to_screen(&ev.button.x, &ev.button.y);
 		switch (ev.type)
 		{
 		  case SDL_EVENT_KEY_DOWN:

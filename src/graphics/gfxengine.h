@@ -207,12 +207,18 @@ class gfxengine_t
 
 	SDL_Window	*sdl_win()	{ return sdl_window; }
 
+	/* The game draws into screen_surface; present() stretches it to the window */
+	void present();
+	void toggle_fullscreen();
+	void to_screen(float *x, float *y);
+
   protected:
 	gfx_drivers_t		_driver;
 	gfx_scalemodes_t	_scalemode;
 	int			_clamping;
 	SDL_Window	*sdl_window;
 	SDL_Surface	*screen_surface;
+	SDL_Rect	view;
 	SDL_Surface	*softbuf;
 	int		backpage;
 	int		frontpage;

@@ -1,5 +1,10 @@
 # KoboDeluxe
 
+## 0.5.1r3 (SDL3)
+
+* **Alt+Enter** switches between full screen and window.
+* Full screen works now (also the "Fullscreen Display" option): the picture is stretched to the screen.
+
 ## 0.5.1r2 (SDL3)
 
 * This version uses SDL 3 instead of SDL 2. The DLLs it needs are in the release zip; the
