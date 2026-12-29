@@ -61,6 +61,7 @@ extern "C" {
 #include "options.h"
 #include "myship.h"
 #include "enemies.h"
+#include "os2paths.h"
 
 #define	MAX_FPS_RESULTS	64
 
@@ -160,7 +161,11 @@ static void setup_dirs(char *xpath)
 	/*
 	 * Score files (user and global)
 	 */
-	fmap->addpath("SCORES", KOBO_SCORE_DIR);
+	{
+		const char *scores = os2_data_dir("kobodeluxe");
+		os2_copy_folder(KOBO_SCORE_DIR, scores);
+		fmap->addpath("SCORES", scores);
+	}
 	/* 'scores' in current dir (For importing scores, perhaps...) */
 // (Disabled for now, since filemapper_t can't tell
 // when it hits the same dir more than once...)
@@ -1290,7 +1295,7 @@ void KOBO_main::close_js()
 
 void KOBO_main::load_config(prefs_t *p)
 {
-	FILE *f = fmap->fopen(KOBO_CONFIG_DIR "/" KOBO_CONFIG_FILE, "r");
+	FILE *f = fopen(os2_config_file("kobodeluxe", KOBO_CONFIG_FILE, KOBO_CONFIG_DIR "/" KOBO_CONFIG_FILE), "r");
 	if(f)
 	{
 		p->read(f);
@@ -1311,7 +1316,7 @@ void KOBO_main::save_config(prefs_t *p)
 		return;
 	}
 #endif
-	f = fmap->fopen(KOBO_CONFIG_DIR "/" KOBO_CONFIG_FILE, "w");
+	f = fopen(os2_config_file("kobodeluxe", KOBO_CONFIG_FILE, KOBO_CONFIG_DIR "/" KOBO_CONFIG_FILE), "w");
 	if(f)
 	{
 		p->write(f);
